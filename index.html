@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>网格拖拽布局</title>
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+		<meta name="author" content="LuoMeow" />
+		<meta name="description" content="网格拖拽布局项目 - 支持拖拽排序、响应式网格" />
+		<link rel="stylesheet" href="style.css" />
+		<style>
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				width: 100%;
+				height: 100%;
+				font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+				background: #f5f5f5;
+			}
+			/* 控制面板 */
+			.control-panel {
+				position: fixed;
+				top: 10px;
+				left: 10px;
+				background: white;
+				padding: 15px;
+				border-radius: 8px;
+				box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+				font-size: 12px;
+				z-index: 100;
+				max-width: 30px;
+				max-height: 30px;
+				cursor: pointer;
+				transition: all 0.3s;
+				overflow: hidden;
+			}
+			.control-panel .icon {
+				display: flex;
+				font-size: 20px;
+				justify-content: center;
+				align-items: center;
+				position: absolute;
+				inset: 0;
+			}
+			.control-panel .instructions {
+				opacity: 0;
+				padding-left: 0%;
+				padding-top: 0%;
+				overflow: hidden;
+				white-space: nowrap;
+				transition: all 1s;
+			}
+			.control-panel h3 {
+				margin-bottom: 10px;
+				font-size: 14px;
+			}
+
+			.control-panel p {
+				margin: 5px 0;
+				color: #666;
+			}
+			.control-panel:hover {
+				max-width: 300px;
+				max-height: 300px;
+			}
+			.control-panel:hover .icon {
+				display: none;
+			}
+			.control-panel:hover .instructions {
+				opacity: 1;
+			}
+
+			/* 菜单样式 */
+			.menu {
+				display: flex;
+				max-width: 30px;
+				height: 30px;
+				grid-template-columns: 30px;
+				transition: grid-template-columns 0.5s;
+				position: fixed;
+				top: 10px;
+				right: 10px;
+				padding: 0;
+				z-index: 100;
+				font-size: 12px;
+				overflow: hidden;
+				border-radius: 8px;
+				transition: max-width 0.3s;
+				box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+				background: white no-repeat center / 20px auto;
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M4 18h16c.55 0 1-.45 1-1s-.45-1-1-1H4c-.55 0-1 .45-1 1s.45 1 1 1m0-5h16c.55 0 1-.45 1-1s-.45-1-1-1H4c-.55 0-1 .45-1 1s.45 1 1 1M3 7c0 .55.45 1 1 1h16c.55 0 1-.45 1-1s-.45-1-1-1H4c-.55 0-1 .45-1 1'/%3E%3C/svg%3E");
+				cursor: pointer;
+			}
+			.menu .btn {
+				width: 30px;
+				height: 30px;
+				transition: filter 0.3s;
+				background-position: center;
+				background-size: auto 18px;
+				background-repeat: no-repeat;
+				visibility: hidden;
+			}
+			.menu:hover {
+				max-width: 150px;
+				background-image: none;
+			}
+			.menu:hover .btn {
+				visibility: visible;
+			}
+			.menu .btn:not(.disabled):hover {
+				background-color: #eeeeee;
+				filter: invert(90%);
+			}
+			.menu #layout-save {
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%23000' d='m465.94 119.76l-73.7-73.7A47.68 47.68 0 0 0 358.3 32H96a64 64 0 0 0-64 64v320a64 64 0 0 0 64 64h320a64 64 0 0 0 64-64V153.7a47.68 47.68 0 0 0-14.06-33.94M120 112h176a8 8 0 0 1 8 8v48a8 8 0 0 1-8 8H120a8 8 0 0 1-8-8v-48a8 8 0 0 1 8-8m139.75 319.91a80 80 0 1 1 76.16-76.16a80.06 80.06 0 0 1-76.16 76.16'/%3E%3Ccircle cx='256' cy='352' r='48' fill='%23000'/%3E%3C/svg%3E");
+			}
+			.menu #layout-add {
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10s10-4.477 10-10S17.523 2 12 2m5 11h-4v4h-2v-4H7v-2h4V7h2v4h4z'/%3E%3C/svg%3E");
+			}
+			.menu #layout-edit {
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M5 21h14c1.1 0 2-.9 2-2v-8h-2v8H5V5h8V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2'/%3E%3Cpath fill='%23000' d='M7 14v2c0 .55.45 1 1 1h2c.27 0 .52-.11.71-.29l7.65-7.65l-3.41-3.41L7.3 13.3a1 1 0 0 0-.29.71Zm13.71-7.29a.996.996 0 0 0 0-1.41l-2-2a.996.996 0 0 0-1.41 0l-1.65 1.65l3.41 3.41z'/%3E%3C/svg%3E");
+			}
+			.menu .disabled {
+				opacity: 0.5;
+				cursor: not-allowed;
+			}
+			@media (max-width: 768px) {
+				.menu {
+					display: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="grid-container" id="gridContainer">
+			<div class="grid-item banner">1</div>
+			<div class="grid-item">2</div>
+			<div class="grid-item">3</div>
+			<div class="grid-item">4</div>
+			<div class="grid-item">5</div>
+			<div class="grid-item">6</div>
+			<div class="grid-item">7</div>
+			<div class="grid-item">
+				<img
+					style="width: 100%"
+					src="https://static.vecteezy.com/system/resources/thumbnails/007/677/104/small/white-background-with-blue-geometric-and-white-line-pattern-free-vector.jpg"
+					alt="" />
+			</div>
+			<div class="grid-item">9</div>
+			<div class="grid-item">10</div>
+			<div class="grid-item">11</div>
+		</div>
+		<div class="control-panel">
+			<div class="icon">𝔦</div>
+			<div class="instructions">
+				<h3>使用说明</h3>
+				<p>
+					<strong>拖动元素</strong>
+					：点击并拖动来移动
+				</p>
+				<p>
+					<strong>调整大小</strong>
+					：鼠标放在右下角拖动
+				</p>
+				<p>
+					<strong>添加元素</strong>
+					：点击编辑按钮，再点击 + 按钮
+				</p>
+				<p>
+					<strong>防重叠</strong>
+					：元素无法拖到其他元素上
+				</p>
+				<p>
+					<strong>中心对齐</strong>
+					：靠近中心线时自动吸附
+				</p>
+				<p style="margin-top: 10px; color: #999; border-top: 1px solid #e0e0e0; padding-top: 10px">
+					<strong>快捷键</strong>
+					：
+				</p>
+				<p style="color: #666; margin: 5px 0">Ctrl+Z / Cmd+Z：撤销</p>
+				<p style="color: #666; margin: 5px 0">Delete：删除选中元素</p>
+				<p style="color: #666; margin: 5px 0">Ctrl+S / Cmd+S：保存</p>
+				<p style="margin-top: 10px; color: #999">
+					<em>
+						元素数:
+						<span id="itemCount">0</span>
+					</em>
+				</p>
+			</div>
+		</div>
+		<div class="menu">
+			<div class="btn" id="layout-add" title="添加"></div>
+			<div class="btn" id="layout-save" title="保存"></div>
+			<div class="btn" id="layout-edit" title="编辑"></div>
+		</div>
+
+		<script>
+			let layout;
+			window.addEventListener("DOMContentLoaded", async () => {
+				// 获取布局数据并初始化布局
+				const response = await fetch("./layout.json");
+				if (!response.ok) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+				const data = await response.json();
+				// 初始化布局
+				layout = new GridLayout({
+					el: "#gridContainer", //元素容器，必要
+					padding: 10, //容器内边距，元素不能拖出这个范围
+					size: 50, //网格大小，越小网格越密集，自定义性越高
+					gap: 15, //元素之间的间距，元素之间会保持这个距离，无法重叠
+					data: data, //初始元素数据，可以为空，或者包含一些预设元素
+					// isEdit: true,
+					menu: {
+						add: "#layout-add",
+						save: "#layout-save",
+						edit: "#layout-edit",
+					},
+					// 回调函数
+					editMode: (active, source) => {
+						// 显示或隐藏添加按钮
+						source.container.classList.toggle("editMode", active);
+						source.menu.add ? source.menu.add.classList.toggle("disabled", !active) : "";
+						source.menu.save ? source.menu.save.classList.toggle("disabled", !active) : "";
+					},
+					addItem: (item) => {
+						// console.log("添加了新元素:", item);
+					},
+					startDrag: (item) => {
+						// console.log("开始拖动:", item);
+					},
+					onDrag: (item) => {
+						// console.log("拖动中:", item);
+					},
+					stopDrag: (item) => {
+						// console.log("停止拖动:", item);
+					},
+					startResize: (item) => {
+						// console.log("开始调整大小:", item);
+					},
+					deleteItem: (item) => {
+						// console.log("删除元素:", item);
+					},
+					updateItemCount: (count) => {
+						document.getElementById("itemCount").innerText = count;
+					},
+					saveData: (data) => {
+						console.log(data);
+						// localStorage.setItem("gridItems", JSON.stringify(data));
+					},
+					// 其他回调函数可以在这里定义
+				});
+
+				// 响应式
+				startLayout(layout.container);
+			});
+			/**
+			 * 网格布局类，支持拖拽、调整大小、撤销、快捷键等功能
+			 */
+			class GridLayout {
+				constructor(config) {
+					this.config = config;
+					this.container = document.querySelector(this.config.el);
+					this.menu = {
+						add: document.querySelector(this.config.menu.add),
+						save: document.querySelector(this.config.menu.save),
+						edit: document.querySelector(this.config.menu.edit),
+					};
+					this.data = this.config.data || [];
+					this.items = [];
+					this.itemCount = 0;
+					this.draggedItem = null;
+					this.resizedItem = null;
+					this.dragStartX = 0;
+					this.dragStartY = 0;
+					this.startX = 0;
+					this.startY = 0;
+					this.startWidth = 0;
+					this.startHeight = 0;
+					this.dragMoveHandler = null;
+					this.dragUpHandler = null;
+					this.resizeMoveHandler = null;
+					this.resizeUpHandler = null;
+					this.isEdit = config.isEdit || false; // 编辑模式开关，默认关
+					this.GRID_SIZE = this.config.size || 50;
+					this.GRID_ROWS = Math.floor(this.container.offsetWidth / this.GRID_SIZE);
+					this.GRID_COLS = Math.floor(this.container.offsetHeight / this.GRID_SIZE);
+					this.PADDING = this.config.padding || 10;
+					this.GAP = this.config.gap || 20;
+					// 历史栈用于撤销功能
+					this.history = [];
+					this.historyIndex = -1;
+					// 当前选中的元素
+					this.selectedItem = null;
+					this.initializeEvents();
+				}
+				/**
+				 * 保存当前状态到历史栈
+				 */
+				_saveHistory() {
+					const state = this.items.map((item) => ({
+						id: item.id,
+						x: item.x,
+						y: item.y,
+						width: item.width,
+						height: item.height,
+						offsetX: item.offsetX,
+						offsetY: item.offsetY,
+					}));
+					// 删除当前位置后的所有历史
+					this.history = this.history.slice(0, this.historyIndex + 1);
+					this.history.push(state);
+					this.historyIndex++;
+				}
+				/**
+				 * 撤销到上一个状态
+				 */
+				undo() {
+					if (this.historyIndex > 0) {
+						this.historyIndex--;
+						this._restoreState(this.history[this.historyIndex]);
+					}
+				}
+				/**
+				 * 根据保存的状态恢复界面
+				 */
+				_restoreState(state) {
+					this.items.forEach((item, index) => {
+						const itemState = state.find((s) => s.id === item.id);
+						if (itemState) {
+							item.x = itemState.x;
+							item.y = itemState.y;
+							item.width = itemState.width;
+							item.height = itemState.height;
+							item.offsetX = itemState.offsetX;
+							item.offsetY = itemState.offsetY;
+							item.element.style.inset = itemState.y + "px" + " auto auto " + itemState.x + "px";
+							item.element.style.width = itemState.width + "px";
+							item.element.style.height = itemState.height + "px";
+							item.element.dataset.width = Math.round(itemState.width / this.GRID_SIZE);
+							item.element.dataset.height = Math.round(itemState.height / this.GRID_SIZE);
+						}
+					});
+				}
+				/**
+				 * 函数守卫，确保在编辑模式下才执行相关操作
+				 */
+				_guard(fn) {
+					return (...args) => {
+						if (!this.isEdit) return;
+						return fn.apply(this, args);
+					};
+				}
+				/**
+				 * 触发外部定义的回调函数
+				 */
+				callback(name, ...args) {
+					if (typeof this.config[name] === "function") {
+						this.config[name](...args);
+					}
+				}
+				/**
+				 * 自定义默认元素创建函数
+				 */
+				create(settings) {
+					const { item, left, top, width, height, id, data } = settings;
+					let div;
+					item ? (div = item) : (div = document.createElement("div"));
+					const handle = document.createElement("div");
+					handle.className = "resize-handle";
+					div.appendChild(handle);
+					div.classList.add("grid-item");
+					div.style.inset = top + "px" + " auto auto " + left + "px";
+					div.style.width = width + "px";
+					div.style.height = height + "px";
+					div.dataset.id = id;
+					div.dataset.width = data.width;
+					div.dataset.height = data.height;
+					return div;
+				}
+				/**
+				 * 添加新元素
+				 */
+				addItem = this._guard(() => {
+					const id = this.itemCount + 1;
+					const x = this.container.offsetWidth / 2 - this.GRID_SIZE;
+					const y = this.container.offsetHeight / 2 - this.GRID_SIZE;
+					const width = this.GRID_SIZE * 2;
+					const height = this.GRID_SIZE * 2;
+					// 创建新元素，传入宽高参数以显示尺寸信息
+					const item = this.create({
+						left: x,
+						top: y,
+						width,
+						height,
+						id,
+						data: { width: Math.round(width / this.GRID_SIZE), height: Math.round(height / this.GRID_SIZE) },
+					});
+					this.container.appendChild(item);
+
+					this.items.push({
+						id,
+						element: item,
+						x,
+						y,
+						width,
+						height,
+						offsetX: this.container.offsetWidth / 2 - (x + width / 2),
+						offsetY: this.container.offsetHeight / 2 - (y + height / 2),
+					});
+					this.attachItemEvents(item);
+					this.callback("addItem", item);
+					this.updateItemCount(this.items.length);
+					// 保存添加新元素后的状态
+					this._saveHistory();
+				});
+				/**
+				 * 删除元素
+				 */
+				deleteItem = this._guard((item) => {
+					const index = this.items.findIndex((i) => i.element === item);
+					if (index !== -1) {
+						this.items.splice(index, 1);
+						item.remove();
+						this.callback("deleteItem", item);
+						this.updateItemCount(this.items.length);
+						// 保存删除元素后的状态
+						this._saveHistory();
+					}
+				});
+				/**
+				 * 拖拽开始
+				 */
+				startDrag = this._guard((e, item) => {
+					e.preventDefault();
+					this.draggedItem = item;
+					item.classList.add("dragging");
+					const rect = item.getBoundingClientRect();
+					const containerRect = this.container.getBoundingClientRect();
+					this.dragStartX = e.clientX;
+					this.dragStartY = e.clientY;
+					this.startX = rect.left - containerRect.left + this.container.scrollLeft;
+					this.startY = rect.top - containerRect.top + this.container.scrollTop;
+					this.dragMoveHandler = (e) => this.onDrag(e);
+					this.dragUpHandler = () => this.stopDrag();
+					document.addEventListener("mousemove", this.dragMoveHandler);
+					document.addEventListener("mouseup", this.dragUpHandler);
+					this.callback("startDrag", item);
+					// 保存拖拽开始的状态
+					this._saveHistory();
+				});
+				/**
+				 * 拖拽中触发的事件
+				 */
+				onDrag = this._guard((e) => {
+					if (!this.draggedItem) return;
+					const deltaX = e.clientX - this.dragStartX;
+					const deltaY = e.clientY - this.dragStartY;
+					let newX = this.startX + deltaX;
+					let newY = this.startY + deltaY;
+
+					const itemWidth = this.draggedItem.offsetWidth;
+					const itemHeight = this.draggedItem.offsetHeight;
+
+					// 边界检查：限制在容器内
+					newX = Math.max(this.PADDING, Math.min(newX, this.container.offsetWidth - itemWidth - this.PADDING));
+					newY = Math.max(this.PADDING, Math.min(newY, this.container.offsetHeight - itemHeight - this.PADDING));
+
+					// 获取当前缓存的位置
+					const itemData = this.items.find((i) => i.element === this.draggedItem);
+					const currentX = itemData ? itemData.x : parseFloat(this.draggedItem.style.left);
+					const currentY = itemData ? itemData.y : parseFloat(this.draggedItem.style.top);
+
+					// 分别检查X和Y方向是否可以移动
+					const canMoveX = !this.checkCollision(newX, currentY, itemWidth, itemHeight, this.draggedItem);
+					const canMoveY = !this.checkCollision(currentX, newY, itemWidth, itemHeight, this.draggedItem);
+
+					// 如果两个方向都不能移动，则不更新位置
+					if (!canMoveX && !canMoveY) {
+						return;
+					}
+
+					// 更新可以移动的方向
+					if (canMoveX) {
+						this.draggedItem.style.left = newX + "px";
+						if (itemData) itemData.x = newX;
+					}
+					if (canMoveY) {
+						this.draggedItem.style.top = newY + "px";
+						if (itemData) itemData.y = newY;
+					}
+
+					// 中心对齐吸附逻辑
+					const itemCenterX = newX + itemWidth / 2;
+					const containerCenterX = this.container.offsetWidth / 2;
+					const itemCenterY = newY + itemHeight / 2;
+					const containerCenterY = this.container.offsetHeight / 2;
+					const snapDistance = 10; // 吸附距离阈值
+
+					if (Math.abs(itemCenterX - containerCenterX) < snapDistance) {
+						const alignedX = containerCenterX - itemWidth / 2;
+						this.draggedItem.style.left = alignedX + "px";
+						if (itemData) itemData.x = alignedX;
+					}
+					if (Math.abs(itemCenterY - containerCenterY) < snapDistance) {
+						const alignedY = containerCenterY - itemHeight / 2;
+						this.draggedItem.style.top = alignedY + "px";
+						if (itemData) itemData.y = alignedY;
+					}
+					this.callback("onDrag", this.draggedItem);
+				});
+				/**
+				 * 拖拽结束
+				 */
+				stopDrag = this._guard(() => {
+					if (this.draggedItem) {
+						this.draggedItem.classList.remove("dragging");
+						this.draggedItem.classList.remove("aligned-center");
+						const itemData = this.items.find((i) => i.element === this.draggedItem);
+						if (itemData) {
+							// 使用缓存的坐标而非重新解析 DOM
+							itemData.offsetX = this.container.offsetWidth / 2 - (itemData.x + itemData.width / 2);
+							itemData.offsetY = this.container.offsetHeight / 2 - (itemData.y + itemData.height / 2);
+						}
+						this.callback("stopDrag", this.draggedItem);
+						// 保存拖拽结束后的状态
+						this._saveHistory();
+						this.draggedItem = null;
+					}
+					if (this.dragMoveHandler) {
+						document.removeEventListener("mousemove", this.dragMoveHandler);
+						this.dragMoveHandler = null;
+					}
+					if (this.dragUpHandler) {
+						document.removeEventListener("mouseup", this.dragUpHandler);
+						this.dragUpHandler = null;
+					}
+				});
+				/**
+				 * 调整大小
+				 */
+				startResize = this._guard((e, item) => {
+					e.preventDefault();
+					e.stopPropagation();
+					this.resizedItem = item;
+					item.classList.add("resizing");
+
+					const rect = item.getBoundingClientRect();
+					this.dragStartX = e.clientX;
+					this.dragStartY = e.clientY;
+					this.startWidth = rect.width;
+					this.startHeight = rect.height;
+
+					this.resizeMoveHandler = (e) => this.onResize(e);
+					this.resizeUpHandler = () => this.stopResize();
+					document.addEventListener("mousemove", this.resizeMoveHandler);
+					document.addEventListener("mouseup", this.resizeUpHandler);
+					this.callback("startResize", item);
+				});
+				/**
+				 * 调整大小时触发的事件
+				 */
+				onResize = this._guard((e) => {
+					if (!this.resizedItem) return;
+					const deltaX = e.clientX - this.dragStartX;
+					const deltaY = e.clientY - this.dragStartY;
+
+					let newWidth = Math.max(this.GRID_SIZE, this.startWidth + deltaX);
+					let newHeight = Math.max(this.GRID_SIZE, this.startHeight + deltaY);
+
+					newWidth = Math.round(newWidth / this.GRID_SIZE) * this.GRID_SIZE;
+					newHeight = Math.round(newHeight / this.GRID_SIZE) * this.GRID_SIZE;
+					this.resizedItem.style.width = newWidth + "px";
+					this.resizedItem.style.height = newHeight + "px";
+					this.resizedItem.dataset.width = Math.round(newWidth / this.GRID_SIZE);
+					this.resizedItem.dataset.height = Math.round(newHeight / this.GRID_SIZE);
+
+					// 实时更新缓存的尺寸
+					const itemData = this.items.find((i) => i.element === this.resizedItem);
+					if (itemData) {
+						itemData.width = newWidth;
+						itemData.height = newHeight;
+					}
+					this.callback("onResize", this.resizedItem);
+				});
+				/**
+				 * 调整大小结束
+				 */
+				stopResize = this._guard(() => {
+					if (this.resizedItem) {
+						this.resizedItem.classList.remove("resizing");
+						const itemData = this.items.find((i) => i.element === this.resizedItem);
+						if (itemData) {
+							itemData.width = this.resizedItem.offsetWidth;
+							itemData.height = this.resizedItem.offsetHeight;
+							itemData.offsetX = this.container.offsetWidth / 2 - (itemData.x + itemData.width / 2);
+							itemData.offsetY = this.container.offsetHeight / 2 - (itemData.y + itemData.height / 2);
+						}
+						this.callback("stopResize", this.resizedItem);
+						// 保存调整大小后的状态
+						this._saveHistory();
+						this.resizedItem = null;
+					}
+					if (this.resizeMoveHandler) {
+						document.removeEventListener("mousemove", this.resizeMoveHandler);
+						this.resizeMoveHandler = null;
+					}
+					if (this.resizeUpHandler) {
+						document.removeEventListener("mouseup", this.resizeUpHandler);
+						this.resizeUpHandler = null;
+					}
+				});
+				/**
+				 * 切换编辑模式
+				 */
+				editMode(t) {
+					this.isEdit = t;
+					this.callback("editMode", this.isEdit, this);
+				}
+				/**
+				 * 初始化所有事件监听
+				 */
+				initializeEvents() {
+					this.container.style.gap = this.GAP + "px";
+					this.loadData();
+					this.editMode(this.isEdit);
+					// 添加样式
+					// 添加按钮事件
+					this.menu.add ? this.menu.add.addEventListener("click", () => this.addItem()) : "";
+					this.menu.edit ? this.menu.edit.addEventListener("click", () => this.editMode(!this.isEdit)) : "";
+					this.menu.save ? this.menu.save.addEventListener("click", () => this.saveData()) : "";
+
+					// 右键删除元素事件
+					this.container.addEventListener("contextmenu", (e) => {
+						if (e.target.closest(".grid-item")) {
+							e.preventDefault();
+							let result = confirm("确定删除？");
+							if (result) {
+								const item = e.target.closest(".grid-item");
+								this.deleteItem(item);
+							}
+						}
+					});
+
+					// 监听窗口大小变化，使元素沿中心点定位
+					window.addEventListener("resize", () => {
+						this.mobileResponsive();
+					});
+					// 快捷键处理
+					const keydownHandler = (e) => {
+						if (!this.isEdit) return;
+						// Ctrl+Z 或 Cmd+Z 撤销
+						if ((e.ctrlKey || e.metaKey) && e.key === "z") {
+							e.preventDefault();
+							this.undo();
+						}
+						// Ctrl+S 或 Cmd+S 保存
+						if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+							e.preventDefault();
+							this.saveData();
+						}
+						// Delete 或 Backspace 删除选中的元素
+						if ((e.key === "Delete" || e.key === "Backspace") && this.selectedItem) {
+							e.preventDefault();
+							this.deleteItem(this.selectedItem);
+							this.selectedItem = null;
+						}
+					};
+
+					document.addEventListener("keydown", keydownHandler);
+					// 元素选中处理
+					this.container.addEventListener(
+						"click",
+						(e) => {
+							const gridItem = e.target.closest(".grid-item");
+							if (gridItem) {
+								// 取消之前的选中
+								if (this.selectedItem && this.selectedItem !== gridItem) {
+									this.selectedItem.style.outline = "";
+								}
+								// 选中当前元素
+								this.selectedItem = gridItem;
+								if (this.isEdit) {
+									this.selectedItem.style.outline = "2px solid #667eea";
+									this.selectedItem.style.outlineOffset = "2px";
+								}
+							} else {
+								// 点击空白取消选中
+								if (this.selectedItem) {
+									this.selectedItem.style.outline = "";
+									this.selectedItem = null;
+								}
+							}
+						},
+						true,
+					);
+				}
+				/**
+				 * 元素数量更新后触发的回调
+				 */
+				updateItemCount(n) {
+					this.itemCount = n;
+					this.callback("updateItemCount", n);
+				}
+				/**
+				 * 添加调整元素尺寸事件
+				 */
+				attachItemEvents(item) {
+					item.addEventListener("mousedown", (e) => {
+						const resizeHandle = item.querySelector(".resize-handle");
+						if (resizeHandle && resizeHandle.contains(e.target)) {
+							this.startResize(e, item);
+						} else {
+							this.startDrag(e, item);
+						}
+					});
+				}
+				/**
+				 * 监听窗口大小变化，更新网格行列数，并保持元素沿中心点定位
+				 */
+				offsetFromCenter() {
+					const offsetWidth = this.container.offsetWidth;
+					const offsetHeight = this.container.offsetHeight;
+					this.container.style.gridTemplateColumns = `repeat(${Math.floor(offsetWidth / this.GRID_SIZE - 1)}, 1fr)`;
+					this.container.style.gridTemplateRows = `repeat(${Math.floor(offsetHeight / this.GRID_SIZE - 1)}, 1fr)`;
+					this.items.forEach((item, index) => {
+						this.items[index].x = offsetWidth / 2 - (item.offsetX + item.width / 2);
+						this.items[index].y = offsetHeight / 2 - (item.offsetY + item.height / 2);
+						item.element.style.position = "absolute";
+						item.element.style.width = item.width + "px";
+						item.element.style.height = item.height + "px";
+						item.element.style.minHeight = "auto";
+						item.element.style.inset = this.items[index].y + "px" + " auto auto " + this.items[index].x + "px";
+					});
+				}
+				mobileResponsive() {
+					if (this.container.offsetWidth <= 768) {
+						this.items.sort((a, b) => b.width - a.width);
+						// 重新排序盒子用，有时响应式盒子大小不兼容，开这个
+						// this.items.forEach((item) => {
+						// 	this.container.appendChild(item.element);
+						// });
+						const maxWidth = Math.max(...this.items.map((item) => item.width));
+						const contentWidth = getComputedStyle(this.container);
+						const useWidth =
+							parseFloat(contentWidth.width) -
+							parseFloat(contentWidth.paddingLeft) -
+							parseFloat(contentWidth.paddingRight) -
+							this.GAP;
+						this.container.style.gridTemplateColumns =
+							"repeat(auto-fit, minmax(min(var(--item-width, " + useWidth / 2 + "px), 100%), 1fr))";
+
+						this.items.forEach((item) => {
+							item.element.style.inset = "auto";
+							// item.element.style.aspectRatio = `${item.width / this.GRID_SIZE}/${item.height / this.GRID_SIZE}`;
+							item.element.style.width = "100%";
+							item.element.style.height = "auto";
+							item.element.style.position = "static";
+							if (item.width >= (maxWidth * 2) / 3) {
+								item.element.style.setProperty("--span", "2");
+							} else if ((maxWidth * 2) / 3 > item.width && item.width >= maxWidth / 3) {
+								item.element.style.setProperty("--span", "1");
+							} else {
+								item.element.style.width = item.width + "px";
+							}
+							const minheight = (item.element.clientWidth / item.width) * item.height;
+							setTimeout(() => {
+								item.element.style.minHeight = minheight + "px";
+							}, 0);
+						});
+					} else {
+						this.GRID_ROWS = Math.floor(this.container.offsetWidth / this.GRID_SIZE);
+						this.GRID_COLS = Math.floor(this.container.offsetHeight / this.GRID_SIZE);
+						this.offsetFromCenter();
+					}
+				}
+				/**
+				 * 使用 AABB(轴对齐包围盒) 算法检测碰撞
+				 * @param {number} x - 检测区域左边距
+				 * @param {number} y - 检测区域上边距
+				 * @param {number} width - 检测区域宽度
+				 * @param {number} height - 检测区域高度
+				 * @param {HTMLElement} excludeItem - 排除的元素
+				 * @returns {boolean} 是否发生碰撞
+				 */
+				checkCollision(x, y, width, height, excludeItem) {
+					const margin = this.GAP;
+					for (let item of this.items) {
+						if (item.element === excludeItem) continue;
+
+						// 使用缓存的坐标数据而非 DOM 查询
+						const itemX = item.x;
+						const itemY = item.y;
+						const itemWidth = item.width;
+						const itemHeight = item.height;
+
+						// AABB 碰撞检测：两个矩形是否重叠（考虑间距）
+						// 不重叠的条件：a的右边 < b的左边 或 a的左边 > b的右边 或 ...
+						if (
+							x + width + margin > itemX &&
+							x < itemX + itemWidth + margin &&
+							y + height + margin > itemY &&
+							y < itemY + itemHeight + margin
+						) {
+							return true;
+						}
+					}
+					return false;
+				}
+				/**
+				 * 保存布局
+				 */
+				saveData = this._guard(() => {
+					const data = this.items.map((item) => ({
+						id: item.id,
+						x: item.x,
+						y: item.y,
+						width: item.width,
+						height: item.height,
+						offsetX: this.container.offsetWidth / 2 - (item.x + item.width / 2),
+						offsetY: this.container.offsetHeight / 2 - (item.y + item.height / 2),
+					}));
+					this.callback("saveData", data);
+				});
+				// 加载数据
+				loadData() {
+					// this.data = JSON.parse(localStorage.getItem("gridItems")); // 本地读取，按需开启
+					if (this.data) {
+						try {
+							// 获取现有的 .grid-item 元素列表
+							const gridItems = this.container.querySelectorAll(".grid-item");
+							this.data.forEach((itemData, index) => {
+								let item;
+								// 如果存在对应的 .grid-item 元素，则复用它，否则创建新的元素
+								if (gridItems[index]) {
+									item = this.create({
+										item: gridItems[index],
+										left: itemData.x,
+										top: itemData.y,
+										width: itemData.width,
+										height: itemData.height,
+										id: itemData.id,
+										data: {
+											width: Math.round(itemData.width / this.GRID_SIZE),
+											height: Math.round(itemData.height / this.GRID_SIZE),
+										},
+									});
+								} else {
+									item = this.create({
+										left: itemData.x,
+										top: itemData.y,
+										width: itemData.width,
+										height: itemData.height,
+										id: itemData.id,
+										data: {
+											width: Math.round(itemData.width / this.GRID_SIZE),
+											height: Math.round(itemData.height / this.GRID_SIZE),
+										},
+									});
+									this.container.appendChild(item);
+								}
+								this.items.push({
+									id: itemData.id,
+									element: item,
+									x: itemData.x,
+									y: itemData.y,
+									width: itemData.width,
+									height: itemData.height,
+									offsetX: itemData.offsetX,
+									offsetY: itemData.offsetY,
+								});
+								this.attachItemEvents(item); // 绑定改变尺寸事件
+							});
+							this.updateItemCount(this.items.length);
+							this.mobileResponsive();
+						} catch (e) {
+							console.error("Failed to load items:", e);
+						}
+					}
+				}
+			}
+		</script>
+
+		<script>
+			async function startLayout(container) {
+				if (isMasonrySupported(container)) return;
+				const colGap = parseFloat(getComputedStyle(container).columnGap);
+				const items = getChildren(container);
+				container.style.setProperty("row-gap", "1px", "important");
+
+				try {
+					await Promise.all([areImagesLoaded(container), areVideosLoaded(container)]);
+				} catch (e) {}
+
+				layoutMasonry({ colGap, items });
+
+				const observer = new ResizeObserver(observerFn);
+				observer.observe(container);
+
+				function observerFn(entries) {
+					for (const entry of entries) {
+						layoutMasonry({ colGap, items });
+					}
+				}
+			}
+
+			function isMasonrySupported(container) {
+				if (typeof window === "undefined") return;
+				return getComputedStyle(container).gridTemplateRows === "masonry";
+			}
+
+			function getChildren(container) {
+				let children = container.children;
+				// Compensate for Astro Slots
+				if (children[0]?.nodeName === "ASTRO-SLOT") children = children[0].children;
+				return Array.from(children);
+			}
+
+			async function areImagesLoaded(container) {
+				const images = Array.from(container.querySelectorAll("img"));
+				const promises = images.map((img) => {
+					return new Promise((resolve, reject) => {
+						if (img.complete) return resolve();
+						img.onload = resolve;
+						img.onerror = reject;
+					});
+				});
+				return Promise.all(promises);
+			}
+
+			function areVideosLoaded(container) {
+				const videos = Array.from(container.querySelectorAll("video"));
+				const promises = videos.map((video) => {
+					return new Promise((resolve, reject) => {
+						if (video.readyState === 4) return resolve(); // HAVE_ENOUGH_DATA
+						video.onloadedmetadata = resolve;
+						video.onerror = reject;
+					});
+				});
+				return Promise.all(promises);
+			}
+
+			async function layoutMasonry({ colGap, items }) {
+				items.forEach((item) => {
+					setTimeout(() => {
+						const ib = item.getBoundingClientRect().height;
+						item.style.gridRowEnd = `span ${Math.round(ib + colGap)}`;
+					}, 10);
+				});
+			}
+		</script>
+	</body>
+</html>
